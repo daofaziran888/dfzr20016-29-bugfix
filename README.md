@@ -79,3 +79,42 @@ npm run dev
 ## 工作台使用
 
 分类器在本机用带标签的反馈样本构建 TF-IDF 向量，按余弦相似度寻找邻近样本。样本不足或类别分数接近时转人工复核，复核记录会进入后续预测。无需模型密钥。
+
+## 同文复核分歧与主管裁决（分拣台 `/desk/index.html`）
+
+两条内容完全相同的反馈各自是带稳定身份的证据（`feedback.id` + 每次复核追加的
+`feedback_revision`）。若它们按登记反序完成复核并给出不同主题，旧的按文本塌缩、
+按 id 顺序最后写入的回流会让编号较高的旧决定覆盖最新判定。现在的办理规则：
+
+1. **分歧不静默改派**：同文存在两个及以上不同的已确认结论、且没有当前有效裁决时，
+   `/api/triage/predict` 返回 `suggested=null`、`state=divergence_open`，并在
+   `divergence.evidence` 中逐条给出反馈编号、确切修订 id、主题、复核人与时间，
+   同时标明 `evidence_mismatch=true`（所用分歧证据对不上）。
+2. **人工分歧办理单**：主管在分拣台「人工分歧办理单」中按
+   `[{feedback_id, revision_id}]` 引用 8、12 的特定修订并给出裁决主题，
+   `POST /api/triage/adjudications` 立即返回 `受理编号`（`ADJ-YYYYMMDD-####`）。
+   同一裁决（内容哈希或 `idempotency_key`）重复提交只生效一次，返回同一编号与
+   `duplicate=true`。`GET /api/triage/adjudications/{no}` 按反馈编号和参与修订
+   逐条核对（存在性、归属、标签一致性、是否已被更正替代）。
+3. **三阶段分开办理**：裁决受理（已出编号，`accepted`）→
+   `POST /api/triage/adjudications/{no}/release` 登记样本发布（`released`）→
+   `POST /api/triage/adjudications/{no}/receipt` 登记模型样本接收回执（`effective`）。
+   只有回执到达后裁决才成为「当前有效裁决」，后续同文预测以裁决主题为依据，
+   响应状态为 `adjudication_effective`；受理中、回执未到的同文预测标记为
+   `ruling_pending`（在途判断），其 `basis` 快照记录当时的待决受理单。
+4. **历史可回查**：每次预测把当时实际使用的样本身份与裁决影响写入
+   `feedback.basis_json`。`GET /api/triage/predictions/{id}/trace` 回答
+   「这次模型到底受到哪一项有效裁决影响」，并给出同文证据时间线（含预测之后
+   到达的反馈更正）；`POST /api/triage/predictions/{id}/recheck` 按当前生效
+   裁决给出新建议，但不改写原预测保存的分数与样本。
+5. **旧数据来历**：旧版只保存样本文字、没有修订身份的记录标记为
+   `origin=legacy_text_only`、`provenance_verifiable=false`，界面显示
+   「旧来历不可核实」，系统不按文本反推反馈编号。
+
+主要接口（均在 `/api/triage` 下，另提供 `/api/divergence`、`/api/adjudications`
+别名路由）：`GET /recent`、`POST /predict`、`POST /{id}/review`、
+`POST /{id}/correction`、`GET /feedback/{id}`、`GET /divergences`、
+`POST|GET /adjudications`、`GET /adjudications/by-evidence?feedback_ids=8,12`、
+`GET /adjudications/{no}`、`POST /adjudications/{no}/release|receipt`、
+`GET /adjudications/{no}/trace`、`GET /predictions/{id}/trace`、
+`POST /predictions/{id}/recheck`。端到端场景测试见 `backend/tests/test_divergence.py`。

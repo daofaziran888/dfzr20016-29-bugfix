@@ -8,7 +8,12 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.triage_feature import router as feature_router, router_feature
+from app.triage_feature import (
+    alias_adjudications,
+    alias_divergence,
+    router as feature_router,
+    router_feature,
+)
 from app.config import settings
 from app.routers import ROUTERS
 from app.store import store
@@ -39,5 +44,7 @@ def overview() -> dict[str, object]:
 # 否则固定路径会被动态路径抢先匹配。
 app.include_router(feature_router)
 app.include_router(router_feature)
+app.include_router(alias_divergence)
+app.include_router(alias_adjudications)
 for module in ROUTERS:
     app.include_router(module.router)

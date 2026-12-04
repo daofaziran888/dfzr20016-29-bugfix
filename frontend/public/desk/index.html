@@ -1,32 +1,83 @@
 <!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#166554"><title>客服意图自动分拣台</title><link rel="stylesheet" href="./desk.css">
-</head><body><main><header><a href="/inquiry">业务模块</a><h1>客服意图自动分拣台</h1><p>输入一条反馈，核对相近样本，复核后用于后续分类。</p></header>
-<output id="status" aria-live="polite"></output><section>
+<meta name="theme-color" content="#166554"><title>客服意图自动分拣台 · 同文分歧办理</title><link rel="stylesheet" href="./desk.css">
+</head><body><main>
+<header><a href="/">业务模块工作台</a><h1>客服意图自动分拣台</h1><p>输入一条反馈，核对带身份的相近样本；同文复核分歧由主管出具人工分歧办理单，当前有效裁决作为后续判断依据。</p></header>
+<output id="status" aria-live="polite"></output>
+
+<section>
   <h2>分析反馈</h2>
   <form id="form">
-    <label
-      >用户原文<textarea
-        id="message"
-        minlength="2"
-        maxlength="1500"
-        required
-        placeholder="例如：登录页面收不到验证码"
-      ></textarea></label
-    ><button>预测主题</button>
+    <label>用户原文<textarea id="message" minlength="2" maxlength="1500" required placeholder="例如：换了手机号登录收不到验证码"></textarea></label>
+    <button class="primary" type="submit">预测主题</button>
   </form>
 </section>
+
 <section id="result" hidden>
   <h2>本条判断</h2>
+  <div id="judgment-badge" class="judgment-badge"></div>
   <p id="prediction"></p>
   <p id="example"></p>
+  <div id="basis-box" class="basis-box"></div>
+  <div id="inflight-box"></div>
+  <div id="recheck-box"></div>
   <form id="review">
-    <label>人工确认的主题<select id="label"></select></label
-    ><button>保存复核</button>
+    <label>人工确认的主题<select id="label"></select></label>
+    <label>复核人（可选）<input id="reviewer" type="text" placeholder="例如：坐席甲"></label>
+    <button class="primary" type="submit">保存复核（生成确切修订）</button>
   </form>
+  <form id="correction" class="inline-form">
+    <label>对这条反馈登记更正<select id="correction-label"></select></label>
+    <label>更正说明<input id="correction-note" type="text" placeholder="例如：反馈 12 更正为账户登录"></label>
+    <button type="submit">保存更正修订</button>
+  </form>
+  <div id="detail-box"></div>
+  <div class="row-actions">
+    <button class="secondary" id="trace-btn" type="button">回查这条预测受到哪项裁决影响</button>
+    <button class="secondary" id="recheck-btn" type="button">按当前有效裁决重新建议</button>
+  </div>
+  <div id="trace-box"></div>
 </section>
+
+<section>
+  <h2>人工分歧办理单（主管）</h2>
+  <p class="hint">同文反馈各自保留反馈编号与确切修订；存在互相冲突的已确认结论时，系统不按编号顺序自动改派。主管按特定修订提交裁决后取得受理编号，裁决受理、样本发布、接收回执分开办理，回执到达后裁决才进入模型。</p>
+  <h3>待办分歧</h3>
+  <div id="groups"></div>
+
+  <form id="adjud-form" class="ticket-form">
+    <h3>提交裁决（按反馈编号 + 参与裁决的修订）</h3>
+    <input type="hidden" id="adj-text">
+    <div class="form-grid">
+      <label>主管<input id="adj-supervisor" type="text" value="主管" /></label>
+      <label>裁决主题<select id="adj-ruling"></select></label>
+    </div>
+    <label>参与裁决的修订（勾选确切修订）<div id="adj-items" class="revision-checks"></div></label>
+    <label>裁决备注<input id="adj-note" type="text" placeholder="例如：按反馈 8 与 12 的特定修订裁决" /></label>
+    <div class="row-actions">
+      <button class="primary" type="submit">提交裁决并取受理编号</button>
+      <button class="ghost" type="button" id="adj-clear">清空选择</button>
+    </div>
+    <div id="adj-result" class="ticket-result"></div>
+  </form>
+
+  <form id="restore-form" class="restore-form">
+    <label>从办理单恢复：输入受理编号核对本次受理
+      <span class="restore-row">
+        <input id="restore-no" type="text" placeholder="ADJ-YYYYMMDD-0001" />
+        <button class="primary" type="submit">按反馈编号与修订核对</button>
+      </span>
+    </label>
+  </form>
+  <div id="ticket-detail"></div>
+
+  <h3>已受理办理单</h3>
+  <div id="ticket-list"></div>
+</section>
+
 <section>
   <h2>近期反馈</h2>
+  <p class="hint">从这里打开反馈 8、12，可关联各自确切的修订；旧版只保存样本文字的判断会标明「旧来历不可核实」。</p>
   <div id="items"></div>
 </section>
 </main><script type="module" src="./main.js"></script></body></html>
